@@ -1,7 +1,7 @@
 const WebSocket = require('ws');
 
-// Using the new Faker#NA1 Riot ID
-const TEST_RIOT_ID = 'Faker#NA1';
+// Using the new Faker#NA1 Player Tag
+const TEST_PLAYER_TAG = 'Faker#NA1';
 const SERVER_URL = 'ws://localhost:8080';
 
 const ws = new WebSocket(SERVER_URL);
@@ -12,10 +12,10 @@ ws.on('open', () => {
   // 1. Authenticate immediately upon connection
   const authPayload = {
     type: 'authenticate',
-    riot_id: TEST_RIOT_ID
+    player_tag: TEST_PLAYER_TAG
   };
   
-  console.log(`Sending authentication payload for ${TEST_RIOT_ID}...`);
+  console.log(`Sending authentication payload for ${TEST_PLAYER_TAG}...`);
   ws.send(JSON.stringify(authPayload));
 
   // 2. Send a status update 2 seconds after connecting

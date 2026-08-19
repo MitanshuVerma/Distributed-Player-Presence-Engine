@@ -74,7 +74,7 @@ const activeConnections = new Map();
 
 wss.on('connection', (ws) => {
   let authenticatedUserId = null;
-  let authenticatedRiotId = null;
+  let authenticatedPlayerTag = null;
 
   console.log('New client connected. Waiting for authentication...');
 
@@ -84,33 +84,33 @@ wss.on('connection', (ws) => {
 
       // Handle Authentication
       if (data.type === 'authenticate') {
-        const riotId = data.riot_id; // Frontend now sends Riot ID
+        const playerTag = data.player_tag; // Frontend now sends Player Tag
         
-        if (!riotId) {
-          ws.send(JSON.stringify({ error: 'Missing riot_id in authentication payload.' }));
-          return ws.close(1008, 'Policy Violation: Missing riot_id');
+        if (!playerTag) {
+          ws.send(JSON.stringify({ error: 'Missing player_tag in authentication payload.' }));
+          return ws.close(1008, 'Policy Violation: Missing player_tag');
         }
 
         // Verify user exists in the database
-        const userRes = await dbClient.query('SELECT user_id, username FROM users WHERE riot_id = $1', [riotId]);
+        const userRes = await dbClient.query('SELECT user_id, username FROM users WHERE player_tag = $1', [playerTag]);
         
         if (userRes.rows.length === 0) {
-          console.log(`Authentication failed for riot_id: ${riotId}`);
+          console.log(`Authentication failed for player_tag: ${playerTag}`);
           ws.send(JSON.stringify({ error: 'User not found.' }));
-          return ws.close(1008, 'Policy Violation: Invalid riot_id');
+          return ws.close(1008, 'Policy Violation: Invalid player_tag');
         }
 
         authenticatedUserId = userRes.rows[0].user_id;
-        authenticatedRiotId = riotId;
+        authenticatedPlayerTag = playerTag;
         
         // Map the UUID to the websocket
         activeConnections.set(authenticatedUserId, ws);
         
-        console.log(`User ${userRes.rows[0].username} (${authenticatedRiotId}) authenticated successfully.`);
+        console.log(`User ${userRes.rows[0].username} (${authenticatedPlayerTag}) authenticated successfully.`);
 
-        // Fetch user's friends list, returning both UUID and Riot ID so frontend can render correctly
+        // Fetch user's friends list, returning both UUID and Player Tag so frontend can render correctly
         const friendsRes = await dbClient.query(`
-          SELECT u.user_id, u.riot_id 
+          SELECT u.user_id, u.player_tag 
           FROM friendships f 
           JOIN users u ON f.friend_id = u.user_id 
           WHERE f.user_id = $1
@@ -120,7 +120,7 @@ wss.on('connection', (ws) => {
           const status = await redisPub.get(`presence:${row.user_id}`);
           return {
             user_id: row.user_id,
-            riot_id: row.riot_id,
+            player_tag: row.player_tag,
             status: status || 'Offline'
           };
         }));
@@ -139,7 +139,7 @@ wss.on('connection', (ws) => {
         }
 
         const newStatus = data.status; // e.g., 'In-Game', 'Online', 'In-Queue'
-        console.log(`[Status Update] User ${authenticatedRiotId} is now: ${newStatus}`);
+        console.log(`[Status Update] User ${authenticatedPlayerTag} is now: ${newStatus}`);
         
         // Persist to Redis
         await redisPub.set(`presence:${authenticatedUserId}`, newStatus);
@@ -162,7 +162,7 @@ wss.on('connection', (ws) => {
 
   ws.on('close', async () => {
     if (authenticatedUserId) {
-      console.log(`User ${authenticatedRiotId} disconnected.`);
+      console.log(`User ${authenticatedPlayerTag} disconnected.`);
       
       // Update state to Offline and broadcast
       await redisPub.set(`presence:${authenticatedUserId}`, 'Offline');

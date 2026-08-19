@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { User, Activity, Play, Clock, CheckCircle2, LogOut, Users } from 'lucide-react';
 import './index.css';
 
-const TEST_RIOT_ID = 'Faker#NA1';
+const TEST_PLAYER_TAG = 'Faker#NA1';
 const SERVER_URL = 'ws://localhost:8080';
 
 const STATUS_CONFIG = {
@@ -17,9 +17,9 @@ function App() {
   const [connectionState, setConnectionState] = useState('disconnected'); // disconnected, connecting, connected
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   
-  const [riotId, setRiotId] = useState(TEST_RIOT_ID);
+  const [playerTag, setPlayerTag] = useState(TEST_PLAYER_TAG);
   const [currentStatus, setCurrentStatus] = useState('Online');
-  const [friends, setFriends] = useState([]); // Array of { user_id, riot_id, status }
+  const [friends, setFriends] = useState([]); // Array of { user_id, player_tag, status }
   const [error, setError] = useState('');
   const [logs, setLogs] = useState([]);
 
@@ -43,8 +43,8 @@ function App() {
 
   const handleConnect = (e) => {
     e.preventDefault();
-    if (!riotId.trim() || !riotId.includes('#')) {
-      setError('Please enter a valid Riot ID (e.g., Name#Tag)');
+    if (!playerTag.trim() || !playerTag.includes('#')) {
+      setError('Please enter a valid Player Tag (e.g., Name#Tag)');
       return;
     }
     setError('');
@@ -57,8 +57,8 @@ function App() {
       setConnectionState('connected');
       addLog('WebSocket connection opened.');
       
-      const authPayload = { type: 'authenticate', riot_id: riotId };
-      addLog(`Sending auth payload for user: ${riotId}`);
+      const authPayload = { type: 'authenticate', player_tag: playerTag };
+      addLog(`Sending auth payload for user: ${playerTag}`);
       socket.send(JSON.stringify(authPayload));
     };
 
@@ -143,11 +143,11 @@ function App() {
           
           <form onSubmit={handleConnect} className="login-form">
             <div className="input-group">
-              <label>Riot ID</label>
+              <label>Player Tag</label>
               <input 
                 type="text" 
-                value={riotId} 
-                onChange={(e) => setRiotId(e.target.value)}
+                value={playerTag} 
+                onChange={(e) => setPlayerTag(e.target.value)}
                 placeholder="GameName#TagLine"
                 spellCheck="false"
               />
@@ -196,7 +196,7 @@ function App() {
               </div>
               <div className="profile-details">
                 <h3>Your Status</h3>
-                <span className="profile-id">{riotId}</span>
+                <span className="profile-id">{playerTag}</span>
               </div>
             </div>
 
@@ -233,7 +233,7 @@ function App() {
               ) : (
                 friends.map(friend => {
                   const friendStatusConfig = STATUS_CONFIG[friend.status] || STATUS_CONFIG['Offline'];
-                  const [name, tag] = friend.riot_id.split('#');
+                  const [name, tag] = friend.player_tag.split('#');
 
                   return (
                     <div key={friend.user_id} className="friend-item">

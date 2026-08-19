@@ -21,13 +21,13 @@ graph TD
 
 ### 1. The Database Layer (PostgreSQL)
 We use PostgreSQL as our source of truth. It stores:
-- **Users**: Identified by a secure `UUID` primary key, but authenticated using realistic `riot_id`s (e.g., `Faker#NA1`).
+- **Users**: Identified by a secure `UUID` primary key, but authenticated using realistic `player_tag`s (e.g., `Faker#NA1`).
 - **Friendships**: A mapping table (`user_id`, `friend_id`) to track who is allowed to receive whose presence updates.
 
 ### 2. The Real-Time Layer (Node.js & WebSockets)
 The core of the engine. When a player logs in:
 1. They establish a persistent `ws://` WebSocket connection to the Node.js server.
-2. The server authenticates their `riot_id` against PostgreSQL.
+2. The server authenticates their `player_tag` against PostgreSQL.
 3. The server fetches their friends list and sends an immediate acknowledgment.
 4. The server keeps their socket connection alive in an in-memory `Map`.
 

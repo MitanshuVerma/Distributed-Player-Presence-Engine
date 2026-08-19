@@ -31,8 +31,8 @@ async function seedDatabase() {
     for (const user of users) {
       // Insert with ON CONFLICT DO NOTHING to allow safe re-runs
       await client.query(
-        'INSERT INTO users (user_id, riot_id, username) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO NOTHING',
-        [user.user_id, user.riot_id, user.username]
+        'INSERT INTO users (user_id, player_tag, username) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO NOTHING',
+        [user.user_id, user.player_tag, user.username]
       );
     }
     console.log('Users inserted successfully.');
