@@ -50,8 +50,3 @@ This project handles real-world gaming edge cases out of the box:
 - **State Persistence (The "Late Joiner")**: When a player logs in, the backend immediately queries Redis for the cached status of all their friends, ensuring they don't miss updates that happened while they were offline.
 - **Disconnect Handling**: If a player's internet drops or they close their browser, the WebSocket `on('close')` event fires, immediately broadcasting an "Offline" status to their friends list to prevent them from appearing permanently "In-Game".
 
-## What's Next (Future Improvements)
-To take this project even closer to a production-ready system, consider adding:
-1. **Heartbeats**: Implement a WebSocket ping/pong system to actively drop dead or zombie connections.
-2. **Authentication**: Upgrade from raw `riot_id` login to a secure JWT-based authentication flow.
-3. **Cloud Deployment**: Move the infrastructure from local Docker containers to a managed cloud provider (e.g. Render, AWS, or Railway).
