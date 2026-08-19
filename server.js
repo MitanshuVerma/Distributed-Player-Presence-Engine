@@ -23,7 +23,37 @@ const redisPub = createClient({ url: redisUrl });
 const redisSub = createClient({ url: redisUrl });
 
 Promise.all([redisPub.connect(), redisSub.connect()])
-  .then(() => console.log('Connected to Redis for Pub/Sub'))
+  .then(() => {
+    console.log('Connected to Redis for Pub/Sub');
+    
+    // Subscribe to the global presence updates channel
+    redisSub.subscribe('presence_updates', (message) => {
+      try {
+        const { userId, status } = JSON.parse(message);
+        
+        // Let's see if any of their friends are connected to OUR node.
+        dbClient.query('SELECT user_id FROM friendships WHERE friend_id = $1', [userId])
+          .then(res => {
+            const friendsOfUser = res.rows.map(r => r.user_id);
+            
+            // Push the update to any of those friends who are connected locally
+            for (const friendId of friendsOfUser) {
+              const friendWs = activeConnections.get(friendId);
+              if (friendWs && friendWs.readyState === WebSocket.OPEN) {
+                friendWs.send(JSON.stringify({
+                  type: 'status_update',
+                  user_id: userId,
+                  status: status
+                }));
+              }
+            }
+          })
+          .catch(err => console.error('Error fetching friends for broadcast:', err));
+      } catch (err) {
+        console.error('Error parsing Redis message:', err);
+      }
+    }).catch(err => console.error('Error subscribing to Redis channel:', err));
+  })
   .catch(err => {
     console.error('Redis connection error:', err);
     process.exit(1);
@@ -40,34 +70,7 @@ const wss = new WebSocket.Server({ server });
 // Map to track active user connections on THIS specific node: Map<UserId, WebSocket>
 const activeConnections = new Map();
 
-// Subscribe to the global presence updates channel
-redisSub.subscribe('presence_updates', (message) => {
-  try {
-    const { userId, status } = JSON.parse(message);
-    
-    // We received a broadcast that 'userId' changed their status to 'status'
-    // Let's see if any of their friends are connected to OUR node.
-    dbClient.query('SELECT user_id FROM friendships WHERE friend_id = $1', [userId])
-      .then(res => {
-        const friendsOfUser = res.rows.map(r => r.user_id);
-        
-        // Push the update to any of those friends who are connected locally
-        for (const friendId of friendsOfUser) {
-          const friendWs = activeConnections.get(friendId);
-          if (friendWs && friendWs.readyState === WebSocket.OPEN) {
-            friendWs.send(JSON.stringify({
-              type: 'status_update',
-              user_id: userId,
-              status: status
-            }));
-          }
-        }
-      })
-      .catch(err => console.error('Error fetching friends for broadcast:', err));
-  } catch (err) {
-    console.error('Error parsing Redis message:', err);
-  }
-});
+
 
 wss.on('connection', (ws) => {
   let authenticatedUserId = null;
