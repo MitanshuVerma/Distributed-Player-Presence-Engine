@@ -45,8 +45,13 @@ A sleek, dark-themed React application built with Vanilla CSS and modern web des
 - **Database**: PostgreSQL (Relational Data), Redis (In-Memory Pub/Sub)
 - **Infrastructure**: Docker, Docker Compose
 
+## Advanced Edge Cases Handled
+This project handles real-world gaming edge cases out of the box:
+- **State Persistence (The "Late Joiner")**: When a player logs in, the backend immediately queries Redis for the cached status of all their friends, ensuring they don't miss updates that happened while they were offline.
+- **Disconnect Handling**: If a player's internet drops or they close their browser, the WebSocket `on('close')` event fires, immediately broadcasting an "Offline" status to their friends list to prevent them from appearing permanently "In-Game".
+
 ## What's Next (Future Improvements)
 To take this project even closer to a production-ready system, consider adding:
-1. **State Persistence**: Store current player statuses in Redis Key-Value pairs so "Late Joiners" immediately fetch accurate statuses upon login.
-2. **Disconnect Handling**: Utilize the WebSocket `on('close')` event to automatically broadcast an "Offline" status to friends.
-3. **Heartbeats**: Implement a ping/pong system to drop dead connections.
+1. **Heartbeats**: Implement a WebSocket ping/pong system to actively drop dead or zombie connections.
+2. **Authentication**: Upgrade from raw `riot_id` login to a secure JWT-based authentication flow.
+3. **Cloud Deployment**: Move the infrastructure from local Docker containers to a managed cloud provider (e.g. Render, AWS, or Railway).
