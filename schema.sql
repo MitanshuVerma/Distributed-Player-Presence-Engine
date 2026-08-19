@@ -1,5 +1,6 @@
 CREATE TABLE IF NOT EXISTS users (
     user_id UUID PRIMARY KEY,
+    riot_id VARCHAR(100) UNIQUE NOT NULL,
     username VARCHAR(255) NOT NULL
 );
 

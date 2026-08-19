@@ -2,22 +2,24 @@ import { useState, useEffect, useRef } from 'react';
 import { User, Activity, Play, Clock, CheckCircle2, LogOut, Users } from 'lucide-react';
 import './index.css';
 
-const TEST_USER_ID = '11111111-1111-1111-1111-111111111111';
+const TEST_RIOT_ID = 'Faker#NA1';
 const SERVER_URL = 'ws://localhost:8080';
 
 const STATUS_CONFIG = {
   'Online': { icon: CheckCircle2, color: 'var(--color-success)', label: 'Online' },
   'In-Queue': { icon: Clock, color: 'var(--color-warning)', label: 'In Queue' },
-  'In-Game': { icon: Play, color: 'var(--color-danger)', label: 'In Game' }
+  'In-Game': { icon: Play, color: 'var(--color-danger)', label: 'In Game' },
+  'Offline': { icon: User, color: '#666', label: 'Offline' } // Default for friends initially
 };
 
 function App() {
   const [ws, setWs] = useState(null);
   const [connectionState, setConnectionState] = useState('disconnected'); // disconnected, connecting, connected
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [userId, setUserId] = useState(TEST_USER_ID);
+  
+  const [riotId, setRiotId] = useState(TEST_RIOT_ID);
   const [currentStatus, setCurrentStatus] = useState('Online');
-  const [friends, setFriends] = useState([]);
+  const [friends, setFriends] = useState([]); // Array of { user_id, riot_id, status }
   const [error, setError] = useState('');
   const [logs, setLogs] = useState([]);
 
@@ -41,8 +43,8 @@ function App() {
 
   const handleConnect = (e) => {
     e.preventDefault();
-    if (!userId.trim()) {
-      setError('Please enter a User ID');
+    if (!riotId.trim() || !riotId.includes('#')) {
+      setError('Please enter a valid Riot ID (e.g., Name#Tag)');
       return;
     }
     setError('');
@@ -55,8 +57,8 @@ function App() {
       setConnectionState('connected');
       addLog('WebSocket connection opened.');
       
-      const authPayload = { type: 'authenticate', user_id: userId };
-      addLog(`Sending auth payload for user: ${userId}`);
+      const authPayload = { type: 'authenticate', riot_id: riotId };
+      addLog(`Sending auth payload for user: ${riotId}`);
       socket.send(JSON.stringify(authPayload));
     };
 
@@ -70,10 +72,24 @@ function App() {
           socket.close();
         } else if (data.type === 'authenticated') {
           setIsAuthenticated(true);
-          setFriends(data.friends || []);
+          
+          // Map friends list to use actual status from backend, or default to 'Offline'
+          const initialFriendsList = (data.friends || []).map(f => ({
+            ...f,
+            status: f.status || 'Offline' 
+          }));
+          setFriends(initialFriendsList);
+          
         } else if (data.type === 'status_update') {
-          // Future functionality: receive friend updates here
-          addLog(`Friend status update: ${data.user_id} -> ${data.status}`);
+          // A friend updated their status!
+          setFriends(prevFriends => 
+            prevFriends.map(friend => 
+              friend.user_id === data.user_id 
+                ? { ...friend, status: data.status } 
+                : friend
+            )
+          );
+          addLog(`Friend status update applied: ${data.user_id} is now ${data.status}`);
         }
       } catch (err) {
         console.error('Failed to parse message', err);
@@ -127,12 +143,12 @@ function App() {
           
           <form onSubmit={handleConnect} className="login-form">
             <div className="input-group">
-              <label>User ID</label>
+              <label>Riot ID</label>
               <input 
                 type="text" 
-                value={userId} 
-                onChange={(e) => setUserId(e.target.value)}
-                placeholder="Enter UUID"
+                value={riotId} 
+                onChange={(e) => setRiotId(e.target.value)}
+                placeholder="GameName#TagLine"
                 spellCheck="false"
               />
             </div>
@@ -180,12 +196,12 @@ function App() {
               </div>
               <div className="profile-details">
                 <h3>Your Status</h3>
-                <span className="profile-id">{userId}</span>
+                <span className="profile-id">{riotId}</span>
               </div>
             </div>
 
             <div className="status-controls">
-              {Object.keys(STATUS_CONFIG).map(statusKey => {
+              {['Online', 'In-Queue', 'In-Game'].map(statusKey => {
                 const config = STATUS_CONFIG[statusKey];
                 const Icon = config.icon;
                 const isActive = currentStatus === statusKey;
@@ -215,19 +231,30 @@ function App() {
               {friends.length === 0 ? (
                 <div className="empty-state">No friends found.</div>
               ) : (
-                friends.map(friendId => (
-                  <div key={friendId} className="friend-item">
-                    <div className="friend-avatar">
-                      <User size={20} />
-                      {/* Defaulting friends to offline/unknown until we build the broadcast feature */}
-                      <div className="status-indicator-badge" style={{ backgroundColor: '#666' }}></div>
+                friends.map(friend => {
+                  const friendStatusConfig = STATUS_CONFIG[friend.status] || STATUS_CONFIG['Offline'];
+                  const [name, tag] = friend.riot_id.split('#');
+
+                  return (
+                    <div key={friend.user_id} className="friend-item">
+                      <div className="friend-avatar">
+                        <User size={20} />
+                        <div 
+                          className="status-indicator-badge" 
+                          style={{ backgroundColor: friendStatusConfig.color }}
+                          title={friend.status}
+                        ></div>
+                      </div>
+                      <div className="friend-details">
+                        <span className="friend-name">{name}</span>
+                        <span className="friend-id">#{tag}</span>
+                      </div>
+                      <div className="friend-status-text" style={{ color: friendStatusConfig.color, marginLeft: 'auto', fontSize: '0.85rem' }}>
+                        {friendStatusConfig.label}
+                      </div>
                     </div>
-                    <div className="friend-details">
-                      <span className="friend-name">Friend</span>
-                      <span className="friend-id">{friendId}</span>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
